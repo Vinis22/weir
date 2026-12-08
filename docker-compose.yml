@@ -1,0 +1,44 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "16379:6379"
+
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "15436:5432"
+    environment:
+      POSTGRES_DB: weir
+      POSTGRES_USER: weir
+      POSTGRES_PASSWORD: weir
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U weir"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    ports:
+      - "8084:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/weir
+      SPRING_DATASOURCE_USERNAME: weir
+      SPRING_DATASOURCE_PASSWORD: weir
+      SPRING_DATA_REDIS_HOST: redis
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3004:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
